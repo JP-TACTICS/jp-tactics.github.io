@@ -6887,9 +6887,9 @@ if (me) { try { v2OnLogin(); renderTabs(); renderTable(); } catch (e) {} } else 
 
   const firebaseConfig = {
     apiKey: "AIzaSyCouSgsiTRmWhp84bFM0G8Gt4sccIjNRNI",
-    authDomain: "jp-tactics-sync" + ".firebaseapp.com",
+    authDomain: "https://firebaseapp.com",
     projectId: "jp-tactics-sync",
-    storageBucket: "jp-tactics-sync" + ".firebasestorage.app",
+    storageBucket: "jp-tactics-sync.firebasestorage.app",
     messagingSenderId: "48139672290",
     appId: "1:48139672290:web:6029424643ae61d7ca9cbb",
     measurementId: "G-7GGY4BXHXF"
@@ -6904,6 +6904,7 @@ if (me) { try { v2OnLogin(); renderTabs(); renderTable(); } catch (e) {} } else 
   let isApplyingCloud = false;
   let lastSyncedJson = "";
   let syncTimer = null;
+  let didInitialReload = sessionStorage.getItem('jp_v4_reloaded') === '1';
 
   function updateSyncBadge(text, isOnline) {
     const el = document.getElementById('storageModeStatus');
@@ -6941,7 +6942,7 @@ if (me) { try { v2OnLogin(); renderTabs(); renderTable(); } catch (e) {} } else 
         console.error("Cloud Sync Error:", err);
         updateSyncBadge("● OFFLINE (Saved Locally)", false);
       }
-    }, 800);
+    }, 1000);
   }
 
   const origSetItem = localStorage.setItem.bind(localStorage);
@@ -6967,7 +6968,10 @@ if (me) { try { v2OnLogin(); renderTabs(); renderTable(); } catch (e) {} } else 
       for (const [k, v] of Object.entries(parsed)) {
         if (localStorage.getItem(k) !== v) { origSetItem(k, v); changed = true; }
       }
-      if (changed) location.reload();
+      if (changed && !didInitialReload) {
+        sessionStorage.setItem('jp_v4_reloaded', '1');
+        location.reload();
+      }
     } finally {
       isApplyingCloud = false;
     }
