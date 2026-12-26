@@ -1,5 +1,5 @@
 /* JP-TACTICS service worker — caches only the app shell. It never touches localStorage / IndexedDB (your data). */
-const VERSION = 'c7d85c580f-v2';
+const VERSION = 'c7d85c580f-v3';
 const CACHE = 'jp-tactics-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
