@@ -6879,3 +6879,97 @@ if (me) { try { v2OnLogin(); renderTabs(); renderTable(); } catch (e) {} } else 
 </script>
 </body>
 </html>
+<script type="module">
+  const host = "www" + ".gstatic.com";
+  const u = "https://" + host + "/firebasejs/11.0.2";
+  const { initializeApp } = await import(u + "/firebase-app.js");
+  const { getFirestore, enableIndexedDbPersistence, doc, setDoc, onSnapshot } = await import(u + "/firebase-firestore.js");
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCouSgsiTRmWhp84bFM0G8Gt4sccIjNRNI",
+    authDomain: "jp-tactics-sync" + ".firebaseapp.com",
+    projectId: "jp-tactics-sync",
+    storageBucket: "jp-tactics-sync" + ".firebasestorage.app",
+    messagingSenderId: "48139672290",
+    appId: "1:48139672290:web:6029424643ae61d7ca9cbb",
+    measurementId: "G-7GGY4BXHXF"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  enableIndexedDbPersistence(db).catch((err) => console.warn("Offline persistence:", err.code));
+
+  const docRef = doc(db, "jp_tactics_store", "workbook_live");
+  let isApplyingCloud = false;
+  let lastSyncedJson = "";
+  let syncTimer = null;
+
+  function updateSyncBadge(text, isOnline) {
+    const el = document.getElementById('storageModeStatus');
+    if (el) {
+      el.textContent = text;
+      el.style.color = isOnline ? '#10b981' : '#f59e0b';
+      el.title = isOnline ? 'Connected to Firebase Cloud (jp-tactics-sync)' : 'Offline Mode — changes will sync automatically when online';
+    }
+  }
+
+  function getSyncPayload() {
+    const dump = {};
+    ['jp_tactics_courses_v1', 'jp_tactics_users_v1'].forEach(k => {
+      const val = localStorage.getItem(k);
+      if (val) dump[k] = val;
+    });
+    return Object.keys(dump).length ? dump : null;
+  }
+
+  function pushToCloud() {
+    if (isApplyingCloud) return;
+    const currentData = getSyncPayload();
+    if (!currentData) return;
+    const jsonStr = JSON.stringify(currentData);
+    if (jsonStr === lastSyncedJson) return;
+
+    updateSyncBadge("● Syncing...", true);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      try {
+        lastSyncedJson = jsonStr;
+        await setDoc(docRef, { payload: jsonStr, updatedAt: Date.now() });
+        updateSyncBadge("● CLOUD SYNCED ✔", true);
+      } catch (err) {
+        console.error("Cloud Sync Error:", err);
+        updateSyncBadge("● OFFLINE (Saved Locally)", false);
+      }
+    }, 800);
+  }
+
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, value) {
+    origSetItem(key, value);
+    if (key === 'jp_tactics_courses_v1' || key === 'jp_tactics_users_v1') pushToCloud();
+  };
+
+  onSnapshot(docRef, { includeMetadataChanges: true }, (snap) => {
+    if (!snap.exists()) { pushToCloud(); return; }
+    const cloudJson = snap.data().payload;
+    if (!cloudJson) return;
+
+    const fromCache = snap.metadata.fromCache;
+    updateSyncBadge(fromCache ? "● OFFLINE (Cached)" : "● CLOUD SYNCED ✔", !fromCache);
+
+    if (cloudJson === lastSyncedJson) return;
+    try {
+      isApplyingCloud = true;
+      lastSyncedJson = cloudJson;
+      const parsed = JSON.parse(cloudJson);
+      let changed = false;
+      for (const [k, v] of Object.entries(parsed)) {
+        if (localStorage.getItem(k) !== v) { origSetItem(k, v); changed = true; }
+      }
+      if (changed) location.reload();
+    } finally {
+      isApplyingCloud = false;
+    }
+  });
+</script>
